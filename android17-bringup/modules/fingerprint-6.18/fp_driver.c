@@ -1032,7 +1032,11 @@ static void fp_remove(oplus_fp_device *pdev) {
     wake_lock_destroy(&fp_wakelock);
     wake_lock_destroy(&fp_cmd_wakelock);
 
+#if IS_ENABLED(CONFIG_DRM_MSM)
+    msm_drm_unregister_client(&fp_dev->notifier);
+#else
     fb_unregister_client(&fp_dev->notifier);
+#endif
 #if defined(CONFIG_OPLUS_FINGERPRINT_GKI_ENABLE)
     touchpanel_event_unregister_notifier(&fp_dev->tp_notifier);
 #endif

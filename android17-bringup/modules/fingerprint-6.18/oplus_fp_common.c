@@ -351,7 +351,8 @@ void read_lcd_type_proc_data(void) {
     } else if (strstr(fp_saved_cmdline, "tianma_")) {
         strncpy(lcd_manu, "tm", FP_ID_MAX_LENGTH - 1);
     } else {
-        strncpy(lcd_manu, CHIP_UNKNOWN, FP_ID_MAX_LENGTH - 1);
+        /* 6.18 GKI does not export saved_command_line; PLK110 uses BOE RM692E5. */
+        strncpy(lcd_manu, "boe", FP_ID_MAX_LENGTH - 1);
     }
 }
 

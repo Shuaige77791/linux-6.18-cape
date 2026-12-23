@@ -82,7 +82,7 @@ dtc -@ -Wno-unit_address_vs_reg -Wno-avoid_unnecessary_addr_size -Wno-reg_format
     -Wno-graph_child_address -Wno-simple_bus_reg -Wno-interrupt_provider \
     -I dts -O dtb -o "$OUT_DIR/cape_nfc_overlay.dtbo" "$WORK/cape_nfc_overlay.dts"
 
-echo "=== [2] Build cape_fp_overlay.dtbo (OPLUS UFF optical fingerprint + pm8350c ldo11) ==="
+echo "=== [2] Build cape_fp_overlay.dtbo (OPLUS UFF optical fingerprint + pm8350c L11C / ldo11) ==="
 cat > "$WORK/cape_fp_overlay.dts" <<'EOF'
 /dts-v1/;
 /plugin/;
@@ -111,7 +111,7 @@ cat > "$WORK/cape_fp_overlay.dts" <<'EOF'
 		interrupt-parent = <&tlmm>;
 		interrupts = <40 0>;
 		power-mode = <1>;
-		ldo-supply = <&vreg_l9c_2p96>;
+		ldo-supply = <&vreg_l11c_3p0>;
 		ldo-config = <3000000 3000000 150000>;
 		uff,gpio_irq = <&tlmm 40 0x1>;
 		uff,gpio_reset = <&tlmm 41 0x0>;
