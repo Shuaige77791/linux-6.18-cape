@@ -194,24 +194,7 @@ cat > "$WORK/fp/compat/fp_618_compat.h" <<'EOF'
 #include <linux/gpio.h>
 #include <linux/notifier.h>
 #include <linux/time.h>
-
-#ifndef EVENT_ACTION_FOR_FINGPRINT
-#define EVENT_ACTION_FOR_FINGPRINT 0x01
-#endif
-
-struct touchpanel_event {
-    int touchpanel_id;
-    struct __kernel_old_timeval time;
-    int fid;
-    int x;
-    int y;
-    int touch_state;
-    int area_rate;
-};
-
-static inline int touchpanel_event_register_notifier(struct notifier_block *nb) { return 0; }
-static inline int touchpanel_event_unregister_notifier(struct notifier_block *nb) { return 0; }
-static inline int touchpanel_event_call_notifier(unsigned long action, void *data) { return 0; }
+#include "touchpanel_event_notify.h"
 
 static inline int devm_gpio_request(struct device *dev, unsigned int gpio, const char *label)
 {
@@ -220,7 +203,11 @@ static inline int devm_gpio_request(struct device *dev, unsigned int gpio, const
 #endif
 EOF
 
-cp "$WORK/fp/compat/fp_618_compat.h" "$WORK/fp/compat/touchpanel_event_notify.h"
+# Use the REAL touchpanel notifier header so struct touchpanel_event ABI matches
+# oplus_bsp_tp_notify.ko (the old generated stub had a different field layout and
+# turned touchpanel_event_* into no-op static inlines, so FP never got TP events).
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cp "$SCRIPT_DIR/../modules/touchpanel-6.18/touchpanel_notify/touchpanel_event_notify.h" "$WORK/fp/compat/touchpanel_event_notify.h"
 
 # Replace 5.10 wakelock.h wrapper with clean 6.18 wakeup_source wrapper
 cat > "$WORK/fp/include/wakelock.h" <<'EOF'
@@ -284,6 +271,8 @@ for cfile in list(root.glob('*.c')) + list(root.glob('*.h')) + list((root / 'inc
     s = s.replace('class_create(THIS_MODULE,', 'class_create(')
     s = s.replace('struct timeval ', 'struct __kernel_old_timeval ')
     s = s.replace('netlink_cfg.cb_mutex = NULL;', '/* 6.18: cb_mutex removed */')
+    s = s.replace('    fb_unregister_client(&fp_dev->notifier);',
+                  '#if IS_ENABLED(CONFIG_DRM_MSM)\n    msm_drm_unregister_client(&fp_dev->notifier);\n#else\n    fb_unregister_client(&fp_dev->notifier);\n#endif')
     # Fix platform_driver remove (both struct platform_device and oplus_fp_device)
     for m in re.finditer(r'\.remove\s*=\s*(\w+)\s*,', s):
         fn = m.group(1)
@@ -323,20 +312,33 @@ for m in re.finditer(r'proc_create\([^,]+,[^,]+,[^,]+,\s*&(\w+)\)', s):
 # 6.18 GKI: saved_command_line is not exported to modules
 s = s.replace('extern char *saved_command_line;', 'static const char *fp_saved_cmdline = "";')
 s = s.replace('saved_command_line', 'fp_saved_cmdline')
+s = s.replace('strncpy(lcd_manu, CHIP_UNKNOWN, FP_ID_MAX_LENGTH - 1);',
+              'strncpy(lcd_manu, "boe", FP_ID_MAX_LENGTH - 1); /* 6.18 GKI: no saved_command_line; PLK110 RM692E5 is BOE */')
 if 'MODULE_LICENSE(' not in s:
     s += '\nMODULE_DESCRIPTION("OPLUS Fingerprint Common Driver");\nMODULE_LICENSE("GPL v2");\n'
 p.write_text(s)
 PY
 
+# Build the touch notifier first to obtain Module.symvers CRCs for touchpanel_event_*.
+mkdir -p "$WORK/fp_notify"
+cp "$SCRIPT_DIR/../modules/touchpanel-6.18/touchpanel_notify/touchpanel_event_notify.c" "$WORK/fp_notify/"
+cp "$SCRIPT_DIR/../modules/touchpanel-6.18/touchpanel_notify/touchpanel_event_notify.h" "$WORK/fp_notify/"
+cat > "$WORK/fp_notify/Makefile" <<'EOF'
+obj-m += oplus_bsp_tp_notify.o
+oplus_bsp_tp_notify-y := touchpanel_event_notify.o
+EOF
+make -C "$KSRC" O="$KOUT" M="$WORK/fp_notify" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j12 modules
+
 cat > "$WORK/fp/Kbuild" <<EOF
-ccflags-y += -DQCOM_PLATFORM -DCONFIG_OPLUS_FINGERPRINT_GKI_ENABLE=1 -I$WORK/fp/compat -I$WORK/fp -I$WORK/fp/include -include $WORK/fp/compat/fp_618_compat.h -Wno-error -Wno-missing-prototypes -Wno-unused-function -Wno-unused-variable -Wno-implicit-fallthrough
+ccflags-y += -DQCOM_PLATFORM -DCONFIG_OPLUS_FINGERPRINT_GKI_ENABLE=1 -DCONFIG_TOUCHPANEL_NOTIFY=1 -I$WORK/fp/compat -I$WORK/fp -I$WORK/fp/include -include $WORK/fp/compat/fp_618_compat.h -Wno-error -Wno-missing-prototypes -Wno-unused-function -Wno-unused-variable -Wno-implicit-fallthrough
 obj-m += oplus_fp_common.o
 obj-m += uff_fp_driver.o
 uff_fp_driver-y := fp_driver.o fp_platform.o fingerprint_event.o fp_health.o fp_netlink.o
 EOF
 
-make -C "$KSRC" O="$KOUT" M="$WORK/fp" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j12 modules
-for ko in $(find "$WORK/fp" -maxdepth 1 -name '*.ko' | sort); do
+make -C "$KSRC" O="$KOUT" M="$WORK/fp" KBUILD_EXTRA_SYMBOLS="$WORK/fp_notify/Module.symvers" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j12 modules
+for ko in "$WORK/fp_notify/oplus_bsp_tp_notify.ko" $(find "$WORK/fp" -maxdepth 1 -name '*.ko' | sort); do
+    [ -f "$ko" ] || continue
     llvm-strip --strip-debug "$ko"
     cp "$ko" "$OUT_BASE/fingerprint/"
 done
