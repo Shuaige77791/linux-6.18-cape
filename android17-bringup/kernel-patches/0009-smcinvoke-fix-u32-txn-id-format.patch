@@ -1,0 +1,25 @@
+From 6f7f7d3dc1963fb3a9d00c31c109dccba05892b1 Mon Sep 17 00:00:00 2001
+From: AcePro Baseline <baseline@local>
+Date: Sun, 27 Dec 2026 21:20:11 +0800
+Subject: [PATCH] smcinvoke: fix %u printk format for __u32 txn_id
+
+---
+ drivers/firmware/qcom/smcinvoke/smcinvoke.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/firmware/qcom/smcinvoke/smcinvoke.c b/drivers/firmware/qcom/smcinvoke/smcinvoke.c
+index 81de28bd2..da6deabca 100644
+--- a/drivers/firmware/qcom/smcinvoke/smcinvoke.c
++++ b/drivers/firmware/qcom/smcinvoke/smcinvoke.c
+@@ -2684,7 +2684,7 @@ static long process_accept_req(struct file *filp, unsigned int cmd,
+ 		 * new cb requests.
+ 		 */
+ 		if (!cb_txn) {
+-			smci_err_ratelimited("txn %llu either invalid or removed from Q\n",
++			smci_err_ratelimited("txn %u either invalid or removed from Q\n",
+ 					user_args.txn_id);
+ 			goto start_waiting_for_requests;
+ 		}
+-- 
+2.34.1
+
