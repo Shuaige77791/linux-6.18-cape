@@ -1,0 +1,2 @@
+ccflags-y += -I$(srctree)/kernel/locking -Wno-error=missing-prototypes
+obj-m += cape_sched_opt.o

@@ -27,7 +27,7 @@ scripts/config --file "$ACEPRO_KOUT/.config" \
     --module UCSI_PMIC_GLINK \
     --module NVMEM_QCOM_SPMI_SDAM \
     --module NVMEM_REBOOT_MODE \
-    --module DRM_PANEL_ONEPLUS_RM692E5 \
+    --module DRM_PANEL_ONEPLUS_RM692E5 --module DMABUF_HEAPS_QCOM_COMPAT --module NVMEM_SPMI_SDAM \
     --enable QTEE_SHM_BRIDGE \
     --module QCOM_SMCINVOKE_COMPAT \
     --module QSEECOM_COMPAT \
